@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { ShortlistItem } from "./types";
 import * as store from "./shortlist-store";
 
@@ -11,10 +11,14 @@ export function useShortlist() {
     store.getServerSnapshot
   );
 
+  useEffect(() => {
+    store.ensureLoaded();
+  }, []);
+
   return {
     items,
     addItem: (item: Omit<ShortlistItem, "id" | "addedAt">) => store.addItem(item),
     removeItem: (id: string) => store.removeItem(id),
-    clear: () => store.clearItems(),
+    refresh: () => store.refresh(),
   };
 }

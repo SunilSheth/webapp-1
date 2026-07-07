@@ -1,33 +1,11 @@
+import * as api from "./api";
 import { ShortlistItem } from "./types";
 
-const STORAGE_KEY = "esha-shortlist";
 type Listener = () => void;
 
 let items: ShortlistItem[] = [];
-let hydrated = false;
+let loadingPromise: Promise<void> | null = null;
 const listeners = new Set<Listener>();
-
-function readStorage(): ShortlistItem[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
-
-function ensureHydrated() {
-  if (!hydrated && typeof window !== "undefined") {
-    items = readStorage();
-    hydrated = true;
-  }
-}
-
-function persist() {
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  }
-}
 
 function emit() {
   listeners.forEach((listener) => listener());
@@ -39,7 +17,6 @@ export function subscribe(listener: Listener) {
 }
 
 export function getSnapshot(): ShortlistItem[] {
-  ensureHydrated();
   return items;
 }
 
@@ -49,23 +26,34 @@ export function getServerSnapshot(): ShortlistItem[] {
   return EMPTY_SNAPSHOT;
 }
 
-export function addItem(item: Omit<ShortlistItem, "id" | "addedAt">) {
-  ensureHydrated();
-  items = [...items, { ...item, id: crypto.randomUUID(), addedAt: Date.now() }];
-  persist();
-  emit();
+export function ensureLoaded() {
+  if (loadingPromise) return loadingPromise;
+  loadingPromise = api
+    .fetchShortlist()
+    .then((fetched) => {
+      items = fetched;
+      emit();
+    })
+    .catch(() => {
+      // leave items as-is; caller can retry via refresh()
+    });
+  return loadingPromise;
 }
 
-export function removeItem(id: string) {
-  ensureHydrated();
+export function refresh() {
+  loadingPromise = null;
+  return ensureLoaded();
+}
+
+export async function addItem(item: Omit<ShortlistItem, "id" | "addedAt">) {
+  const created = await api.addShortlistItem(item);
+  items = [created, ...items];
+  emit();
+  return created;
+}
+
+export async function removeItem(id: string) {
+  await api.removeShortlistItemRequest(id);
   items = items.filter((i) => i.id !== id);
-  persist();
-  emit();
-}
-
-export function clearItems() {
-  ensureHydrated();
-  items = [];
-  persist();
   emit();
 }

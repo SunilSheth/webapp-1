@@ -1,13 +1,20 @@
 import Link from "next/link";
 import JewelryIcon from "@/components/JewelryIcon";
 import ProductCard from "@/components/ProductCard";
-import { PRODUCTS } from "@/lib/products";
-import { Category, CATEGORY_LABELS } from "@/lib/types";
+import { fetchProducts } from "@/lib/api";
+import { Category, CATEGORY_LABELS, Product } from "@/lib/types";
 
 const CATEGORIES: Category[] = ["ring", "necklace", "earrings", "bracelet", "pendant"];
 
-export default function Home() {
-  const featured = PRODUCTS.slice(0, 4);
+export default async function Home() {
+  let featured: Product[] = [];
+  let catalogUnavailable = false;
+  try {
+    const products = await fetchProducts({}, { cache: "no-store" });
+    featured = products.slice(0, 4);
+  } catch {
+    catalogUnavailable = true;
+  }
 
   return (
     <div>
@@ -90,11 +97,18 @@ export default function Home() {
             View all →
           </Link>
         </div>
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {featured.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+        {catalogUnavailable ? (
+          <div className="rounded-2xl border border-dashed border-neutral-300 p-12 text-center text-neutral-500">
+            The catalog is temporarily unavailable. Please make sure the API
+            server is running and try again.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {featured.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="border-t border-neutral-200 bg-white">

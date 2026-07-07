@@ -46,6 +46,8 @@ export default function DesignStudio({ initialProduct }: DesignStudioProps) {
   const [engraving, setEngraving] = useState("");
   const [notes, setNotes] = useState("");
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const price = useMemo(
     () => estimatePrice(category, metal, gemstone),
@@ -59,25 +61,35 @@ export default function DesignStudio({ initialProduct }: DesignStudioProps) {
     setSize(SIZE_OPTIONS[next]?.[0] ?? "");
   }
 
-  function handleAddToShortlist() {
+  async function handleAddToShortlist() {
     const name = initialProduct
       ? `${initialProduct.name} (customized)`
       : `Custom ${STYLE_LABELS[style]} ${CATEGORY_LABELS[category]}`;
 
-    addItem({
-      kind: initialProduct ? "catalog" : "custom",
-      productId: initialProduct?.id,
-      name,
-      category,
-      metal,
-      gemstone,
-      size: size || undefined,
-      engraving: engraving || undefined,
-      notes: notes || undefined,
-      price,
-    });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await addItem({
+        kind: initialProduct ? "catalog" : "custom",
+        productId: initialProduct?.id,
+        name,
+        category,
+        metal,
+        gemstone,
+        size: size || undefined,
+        engraving: engraving || undefined,
+        notes: notes || undefined,
+        price,
+      });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch (err) {
+      setSaveError(
+        err instanceof Error ? err.message : "Couldn't save to your shortlist. Please try again."
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -236,21 +248,25 @@ export default function DesignStudio({ initialProduct }: DesignStudioProps) {
             />
           </div>
 
-          <div className="flex items-center gap-3 pt-2">
-            <button
-              onClick={handleAddToShortlist}
-              className="rounded-full bg-neutral-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-neutral-800"
-            >
-              Add to shortlist
-            </button>
-            {saved && (
+          <div className="flex flex-col gap-2 pt-2">
+            <div className="flex items-center gap-3">
               <button
-                onClick={() => router.push("/shortlist")}
-                className="text-sm font-medium text-amber-700 hover:underline"
+                onClick={handleAddToShortlist}
+                disabled={saving}
+                className="rounded-full bg-neutral-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
               >
-                Saved! View shortlist →
+                {saving ? "Saving…" : "Add to shortlist"}
               </button>
-            )}
+              {saved && (
+                <button
+                  onClick={() => router.push("/shortlist")}
+                  className="text-sm font-medium text-amber-700 hover:underline"
+                >
+                  Saved! View shortlist →
+                </button>
+              )}
+            </div>
+            {saveError && <p className="text-sm text-red-600">{saveError}</p>}
           </div>
         </div>
 

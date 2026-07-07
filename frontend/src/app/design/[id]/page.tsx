@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import DesignStudio from "@/components/DesignStudio";
-import { getProductById } from "@/lib/products";
+import { fetchProduct } from "@/lib/api";
 
 export default async function DesignProductPage({
   params,
@@ -8,7 +8,7 @@ export default async function DesignProductPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const product = getProductById(id);
+  const product = await fetchProduct(id, { cache: "no-store" });
 
   if (!product) notFound();
 

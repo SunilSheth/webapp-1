@@ -1,6 +1,7 @@
 "use client";
 
 import { DesignContext, ChatMessage } from "@/lib/esha";
+import { sendChatMessage } from "@/lib/api";
 import { FormEvent, useEffect, useRef, useState } from "react";
 
 interface EshaChatProps {
@@ -38,13 +39,7 @@ export default function EshaChat({
     setError(null);
 
     try {
-      const res = await fetch("/api/esha/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: nextMessages, context }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Something went wrong");
+      const data = await sendChatMessage(nextMessages, context);
       setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");

@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
 import ProductCard from "@/components/ProductCard";
-import { PRODUCTS } from "@/lib/products";
+import { fetchProducts } from "@/lib/api";
 import {
   CATEGORY_LABELS,
   Category,
@@ -11,6 +11,7 @@ import {
   Gemstone,
   METAL_LABELS,
   Metal,
+  Product,
 } from "@/lib/types";
 
 const CATEGORIES = Object.keys(CATEGORY_LABELS) as Category[];
@@ -29,22 +30,30 @@ export default function SearchClient() {
   const [gemstone, setGemstone] = useState<Gemstone | "all">("all");
   const [maxPrice, setMaxPrice] = useState(7000);
 
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return PRODUCTS.filter((p) => {
-      if (category !== "all" && p.category !== category) return false;
-      if (metal !== "all" && p.metal !== metal) return false;
-      if (gemstone !== "all" && p.gemstone !== gemstone) return false;
-      if (p.price > maxPrice) return false;
-      if (
-        q &&
-        !`${p.name} ${p.description} ${p.tags.join(" ")} ${p.style}`
-          .toLowerCase()
-          .includes(q)
-      )
-        return false;
-      return true;
-    });
+  const [results, setResults] = useState<Product[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, startTransition] = useTransition();
+
+  useEffect(() => {
+    let cancelled = false;
+    const timeout = setTimeout(() => {
+      startTransition(async () => {
+        try {
+          const products = await fetchProducts({ category, metal, gemstone, q: query, maxPrice });
+          if (!cancelled) {
+            setResults(products);
+            setError(null);
+          }
+        } catch {
+          if (!cancelled) setError("Couldn't reach the catalog. Is the API server running?");
+        }
+      });
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
   }, [query, category, metal, gemstone, maxPrice]);
 
   return (
@@ -144,20 +153,30 @@ export default function SearchClient() {
         </aside>
 
         <div>
-          <p className="mb-4 text-sm text-neutral-500">
-            {results.length} piece{results.length === 1 ? "" : "s"} found
-          </p>
-          {results.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-neutral-300 p-12 text-center text-neutral-500">
-              No pieces match your filters yet. Try widening your search, or
-              ask Esha to design something new for you.
+          {error ? (
+            <div className="rounded-2xl border border-dashed border-red-300 p-12 text-center text-red-600">
+              {error}
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
-              {results.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
+            <>
+              <p className="mb-4 text-sm text-neutral-500">
+                {loading
+                  ? "Searching…"
+                  : `${results.length} piece${results.length === 1 ? "" : "s"} found`}
+              </p>
+              {!loading && results.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-neutral-300 p-12 text-center text-neutral-500">
+                  No pieces match your filters yet. Try widening your search, or
+                  ask Esha to design something new for you.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                  {results.map((product) => (
+                    <ProductCard key={product.id} product={product} />
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>

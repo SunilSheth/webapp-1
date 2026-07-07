@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import JewelryIcon from "@/components/JewelryIcon";
 import { useShortlist } from "@/lib/shortlist-context";
@@ -7,6 +8,20 @@ import { CATEGORY_LABELS, GEMSTONE_LABELS, METAL_LABELS } from "@/lib/types";
 
 export default function ShortlistPage() {
   const { items, removeItem } = useShortlist();
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleRemove(id: string) {
+    setRemovingId(id);
+    setError(null);
+    try {
+      await removeItem(id);
+    } catch {
+      setError("Couldn't remove that item. Please try again.");
+    } finally {
+      setRemovingId(null);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-10">
@@ -14,6 +29,7 @@ export default function ShortlistPage() {
       <p className="mt-1 text-neutral-600">
         Pieces and custom designs you&apos;ve saved to consider later.
       </p>
+      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
 
       {items.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-dashed border-neutral-300 p-12 text-center">
@@ -75,10 +91,11 @@ export default function ShortlistPage() {
                       ${item.price.toLocaleString()}
                     </span>
                     <button
-                      onClick={() => removeItem(item.id)}
-                      className="rounded-full border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:border-red-500 hover:text-red-600"
+                      onClick={() => handleRemove(item.id)}
+                      disabled={removingId === item.id}
+                      className="rounded-full border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:border-red-500 hover:text-red-600 disabled:opacity-50"
                     >
-                      Remove
+                      {removingId === item.id ? "Removing…" : "Remove"}
                     </button>
                   </div>
                 </div>
